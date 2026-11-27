@@ -27,14 +27,17 @@ button{border:0;border-radius:9px;background:var(--gold);color:#17120a;font-weig
 #restart{position:fixed;z-index:8;top:58%;left:50%;transform:translateX(-50%);display:none}
 #desktopHelp{position:fixed;z-index:4;bottom:12px;left:50%;transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:9px 14px;font-size:11px;color:#e9edf3;white-space:nowrap;pointer-events:none}
 #mobileControls{position:fixed;z-index:8;left:0;right:0;bottom:0;height:0;display:none;pointer-events:none}
+#cameraTouchArea{position:fixed;z-index:7;right:0;top:54px;bottom:188px;width:52%;display:block;touch-action:none;pointer-events:auto;background:transparent}
 #stickBase{position:absolute;left:max(22px,env(safe-area-inset-left));bottom:max(18px,env(safe-area-inset-bottom));width:108px;height:108px;border-radius:50%;background:#101a2870;border:2px solid #ffffff44;pointer-events:auto;touch-action:none}
 #stick{position:absolute;width:46px;height:46px;left:29px;top:29px;border-radius:50%;background:#e3ad4baa;border:2px solid #fff8}
-.actions{position:absolute;right:max(18px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));width:190px;height:170px;pointer-events:none}
+.actions{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));width:224px;height:238px;pointer-events:none;z-index:9}
 .action{position:absolute;border-radius:50%;border:2px solid #ffffff66;color:#fff;font-size:10px;font-weight:900;letter-spacing:.5px;padding:0;touch-action:none;pointer-events:auto;opacity:.8;background:#172333cc}
-.action.attack{right:0;bottom:0;width:84px;height:84px;background:#9d302dcc;border-color:#ffb2a8;font-size:12px}
-.action.heavy{right:6px;bottom:96px;width:60px;height:60px;background:#7a2438cc}
-.action.block{right:100px;bottom:6px;width:62px;height:62px;background:#235b91cc}
-.action.dodge{right:92px;bottom:80px;width:56px;height:56px;background:#8a6421cc}
+.action.attack{right:0;bottom:0;width:78px;height:78px;background:#9d302dcc;border-color:#ffb2a8;font-size:11px}
+.action.heavy{right:4px;bottom:88px;width:56px;height:56px;background:#7a2438cc}
+.action.block{right:88px;bottom:4px;width:58px;height:58px;background:#235b91cc}
+.action.dodge{right:92px;bottom:76px;width:52px;height:52px;background:#8a6421cc}
+.action.kick{left:0;bottom:88px;width:60px;height:60px;background:#7a4a1dcc;border-color:#e7c08b}
+.action.jump{left:68px;bottom:166px;width:56px;height:56px;background:#26705dcc;border-color:#a5ead3}
 .action:active,.action.on{transform:scale(.93);opacity:1}
 #sideBar{position:fixed;z-index:9;top:max(58px,calc(env(safe-area-inset-top) + 50px));right:max(8px,env(safe-area-inset-right));display:flex;flex-direction:column;gap:6px}
 #sideBar button{width:36px;height:36px;padding:0;border-radius:10px;background:#0b121cbb;color:#fff;border:1px solid var(--line);font-size:16px;font-weight:400}
@@ -61,7 +64,8 @@ button{border:0;border-radius:9px;background:var(--gold);color:#17120a;font-weig
 <div id="status">Loading 3D arena…</div>
 <div id="message"></div>
 <button id="restart">FIGHT AGAIN</button>
-<div id="desktopHelp">MOVE: WASD / ARROWS &nbsp; • &nbsp; PUNCH: J &nbsp; • &nbsp; HEAVY: U &nbsp; • &nbsp; BLOCK: K (hold) &nbsp; • &nbsp; DODGE: L &nbsp; • &nbsp; RIG TUNER: P</div>
+<div id="desktopHelp">MOVE: WASD / ARROWS &nbsp; • &nbsp; PUNCH: J &nbsp; • &nbsp; HEAVY: U &nbsp; • &nbsp; KICK: I &nbsp; • &nbsp; JUMP: SPACE &nbsp; • &nbsp; BLOCK: K &nbsp; • &nbsp; DODGE: L</div>
+<div id="cameraTouchArea" aria-label="Drag to rotate camera"></div>
 <div id="mobileControls">
   <div id="stickBase"><div id="stick"></div></div>
   <div class="actions">
@@ -69,6 +73,8 @@ button{border:0;border-radius:9px;background:var(--gold);color:#17120a;font-weig
     <button class="action heavy" data-action="punch2">HEAVY</button>
     <button class="action block" data-action="block">BLOCK</button>
     <button class="action dodge" data-action="dodge">DODGE</button>
+    <button class="action kick" data-action="kick">KICK</button>
+    <button class="action jump" data-action="jump">JUMP</button>
   </div>
 </div>
 <div id="sideBar"><button id="btnFs" title="Fullscreen">&#x26F6;</button><button id="btnRig" title="Rig tuner">&#x2699;</button></div>
@@ -121,10 +127,15 @@ import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 const HEIGHT = 1.8, S = HEIGHT / 3.35;
 const CFG = {
   range: 2.45*S, engage: 1.8*S, moveX: 3.0*S, moveZ: 2.5*S, aiSpeed: 1.45*S, dodge: .9*S,
-  spawnX: 2.25*S, boundX: 4.7*S, boundZ: 2.7*S, rootY: .31*S, camY: 5.8*S, camZ: 13.8*S, lookY: 1.5*S
+  spawnX: 2.25*S, boundX: 4.7*S, boundZ: 2.7*S, boundaryRadius: 7.15*S, rootY: .31*S, camY: 7.0*S, camZ: 18.0*S, lookY: 1.5*S
 };
 const rad = THREE.MathUtils.degToRad, $ = id => document.getElementById(id);
 const clamp = (v,a,b)=>Math.max(a,Math.min(b,v)), lerp=(a,b,t)=>a+(b-a)*t, ease=t=>t*t*(3-2*t);
+function clampToArena(pos){
+ const r=CFG.boundaryRadius,d=Math.hypot(pos.x,pos.z);
+ if(d>r&&d>1e-8){pos.x*=r/d;pos.z*=r/d;}
+ return pos;
+}
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x101722);
@@ -146,35 +157,131 @@ scene.add(keyLight);
 const rim1=new THREE.PointLight(0x237bff,35*S*S,22*S); rim1.position.set(5*S,5*S,-5*S); scene.add(rim1);
 const rim2=new THREE.PointLight(0xff8a31,40*S*S,22*S); rim2.position.set(-5*S,5*S,-4*S); scene.add(rim2);
 
-/* ───────── Procedural arena (authored at the old size, scaled once by S) ───────── */
+/* ───────── Procedural circular wooden arena with sandy soil floor ─────────
+   All arena geometry is authored in the original design units and scaled once by S. */
 const arena=new THREE.Group(); arena.scale.setScalar(S); scene.add(arena);
 const mat=(color,roughness=.8)=>new THREE.MeshStandardMaterial({color,roughness});
-const floor=new THREE.Mesh(new THREE.PlaneGeometry(60,60),mat(0x171d25));
-floor.rotation.x=-Math.PI/2; floor.position.y=-.14; floor.receiveShadow=true; arena.add(floor);
-const platform=new THREE.Mesh(new THREE.BoxGeometry(12,.38,8),mat(0x76512c));
-platform.position.y=.02; platform.receiveShadow=true; platform.castShadow=true; arena.add(platform);
-const top=new THREE.Mesh(new THREE.BoxGeometry(11.7,.08,7.7),mat(0x332a24)); top.position.y=.25; top.receiveShadow=true; arena.add(top);
-function cylinderBetween(a,b,r,material){
+const woodDark=mat(0x38251a,.92), woodMid=mat(0x65432c,.9), woodLight=mat(0x896044,.88),
+      woodEdge=mat(0x4b3020,.92), ropeMat=mat(0x9b7950,.95);
+
+/* Procedural sand/soil texture: generated locally, so no external image files are required. */
+function makeSandTexture(){
+ const c=document.createElement('canvas');c.width=c.height=512;
+ const g=c.getContext('2d');g.fillStyle='#aa8b60';g.fillRect(0,0,512,512);
+ for(let i=0;i<18000;i++){
+  const x=Math.random()*512,y=Math.random()*512,r=Math.random()*2.2+.25;
+  g.globalAlpha=.08+Math.random()*.2;g.fillStyle=Math.random()>.5?'#ead1a0':'#60472e';
+  g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill();
+ }
+ for(let i=0;i<95;i++){
+  const x=Math.random()*512,y=Math.random()*512,r=4+Math.random()*22;
+  g.globalAlpha=.025+Math.random()*.045;g.fillStyle='#55402b';
+  g.beginPath();g.ellipse(x,y,r,r*.55,Math.random()*Math.PI,0,Math.PI*2);g.fill();
+ }
+ g.globalAlpha=1;
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;
+ t.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),8);return t;
+}
+const sandMat=new THREE.MeshStandardMaterial({map:makeSandTexture(),color:0xffffff,roughness:1});
+const floor=new THREE.Mesh(new THREE.CircleGeometry(8.25,96),sandMat);
+floor.rotation.x=-Math.PI/2;floor.position.y=.245;floor.receiveShadow=true;arena.add(floor);
+
+/* Helpers for the timber construction. */
+function addBox(w,h,d,material,x,y,z,yaw=0){
+ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
+ m.position.set(x,y,z);m.rotation.y=yaw;m.castShadow=true;m.receiveShadow=true;arena.add(m);return m;
+}
+function cylinderBetween(a,b,r,material,segments=8){
  const d=new THREE.Vector3().subVectors(b,a);
- const mesh=new THREE.Mesh(new THREE.CylinderGeometry(r,r,d.length(),10),material);
+ const mesh=new THREE.Mesh(new THREE.CylinderGeometry(r,r,d.length(),segments),material);
  mesh.position.copy(a).add(b).multiplyScalar(.5);
  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());
- mesh.castShadow=true; arena.add(mesh);
+ mesh.castShadow=true;mesh.receiveShadow=true;arena.add(mesh);return mesh;
 }
-const ropeMat=mat(0xc89b50,.55), postMat=mat(0x292d34);
-for(const x of [-5.6,5.6]) for(const z of [-3.7,3.7]){
- const post=new THREE.Mesh(new THREE.CylinderGeometry(.13,.16,2.5,12),postMat);
- post.position.set(x,1.5,z); post.castShadow=true; arena.add(post);
+const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+
+/* Low circular fighting fence. The front opening is the arena entrance. */
+const fenceR=8.75, fenceBase=.25, fenceTop=1.75, fenceCount=56;
+const fenceAngles=[];
+for(let i=0;i<fenceCount;i++){
+ const a=i/fenceCount*Math.PI*2;
+ if(Math.abs(a-Math.PI/2)<.19)continue;
+ fenceAngles.push(a);
+ const x=Math.cos(a)*fenceR,z=Math.sin(a)*fenceR;
+ const post=new THREE.Mesh(new THREE.CylinderGeometry(.105,.14,1.58,9),woodLight);
+ post.position.set(x,1.04,z);post.castShadow=true;post.receiveShadow=true;arena.add(post);
 }
-for(const z of [-3.7,3.7]) for(const y of [1,1.55,2.1]) cylinderBetween(new THREE.Vector3(-5.6,y,z),new THREE.Vector3(5.6,y,z),.045,ropeMat);
-for(const x of [-5.6,5.6]) for(const y of [1,1.55,2.1]) cylinderBetween(new THREE.Vector3(x,y,-3.7),new THREE.Vector3(x,y,3.7),.045,ropeMat);
-const crowdMat=mat(0x202a36);
-for(let i=0;i<34;i++){
- const x=-10+(i%17)*1.25, z=-6.2-Math.floor(i/17)*.7;
- const body=new THREE.Mesh(new THREE.CylinderGeometry(.22,.3,.85,7),crowdMat); body.position.set(x,.45,z); arena.add(body);
- const head=new THREE.Mesh(new THREE.SphereGeometry(.19,10,8),mat(0x79523a)); head.position.set(x,1.02,z); arena.add(head);
+for(let i=0;i<fenceAngles.length;i++){
+ const a=fenceAngles[i],b=fenceAngles[(i+1)%fenceAngles.length];
+ let delta=b-a;if(delta<0)delta+=Math.PI*2;
+ if(delta>.3)continue;
+ for(const y of [.72,1.34]){
+  cylinderBetween(V(Math.cos(a)*fenceR,y,Math.sin(a)*fenceR),V(Math.cos(b)*fenceR,y,Math.sin(b)*fenceR),.075,woodMid,7);
+ }
+ if(i%2===0){
+  const p1=V(Math.cos(a)*fenceR,.38,Math.sin(a)*fenceR);
+  const p2=V(Math.cos(b)*fenceR,1.62,Math.sin(b)*fenceR);
+  const p3=V(Math.cos(a)*fenceR,1.62,Math.sin(a)*fenceR);
+  const p4=V(Math.cos(b)*fenceR,.38,Math.sin(b)*fenceR);
+  cylinderBetween(p1,p2,.045,woodEdge,6);cylinderBetween(p3,p4,.045,woodEdge,6);
+ }
+}
+/* The near/camera side of the low fence stays completely open for a clear gameplay view. */
+
+/* Tiered spectator benches around the rear half of the circular arena. */
+for(let row=0;row<5;row++){
+ const radius=10.0+row*1.12, y=.55+row*.62;
+ for(let deg=198;deg<=342;deg+=7){
+  const a=rad(deg),x=Math.cos(a)*radius,z=Math.sin(a)*radius;
+  const yaw=a;
+  addBox(1.18,.28,.62,woodDark,x,y,z,yaw);
+  addBox(1.12,.10,.66,woodLight,x,y+.17,z,yaw);
+  if(row<4)addBox(1.18,.10,.18,woodMid,x,y-.19,z+.16,yaw);
+ }
+}
+/* Side stair runs leading up through the seating tiers. */
+for(const side of [-1,1]){
+ for(let i=0;i<7;i++){
+  const z=-1.8-i*.62,x=side*(9.65+i*.12);
+  addBox(1.05,.22,.68,woodLight,x,.42+i*.29,z,side*.12);
+  addBox(1.1,.12,.12,woodDark,x,.56+i*.29,z-.23,side*.12);
+ }
 }
 
+/* Spectator silhouettes removed by request: keep the wooden stands empty. */
+
+/* Tall weathered palisade wall behind the stands. The camera-facing side is open; the rear has the main gate. */
+const wallR=16.15,wallH=5.7,planks=100;
+for(let i=0;i<planks;i++){
+ const a=i/planks*Math.PI*2;
+ if(Math.abs(a-Math.PI/2)<.115||Math.abs(a-3*Math.PI/2)<.115)continue;
+ const x=Math.cos(a)*wallR,z=Math.sin(a)*wallR;
+ addBox(.27,wallH,.22,(i%4===0?woodLight:woodMid),x,.25+wallH/2,z,a);
+}
+for(const y of [.45,wallH*.48,wallH+.12]){
+ const rr=wallR-.1;
+ for(let i=0;i<planks;i+=2){
+  const a=i/planks*Math.PI*2,b=(i+2)/planks*Math.PI*2;
+  if(Math.abs(a-Math.PI/2)<.16||Math.abs(b-Math.PI/2)<.16||Math.abs(a-3*Math.PI/2)<.16||Math.abs(b-3*Math.PI/2)<.16)continue;
+  cylinderBetween(V(Math.cos(a)*rr,y,Math.sin(a)*rr),V(Math.cos(b)*rr,y,Math.sin(b)*rr),.105,woodDark,7);
+ }
+}
+/* Gate frame at the rear wall opening. */
+for(const a of [3*Math.PI/2-.115,3*Math.PI/2+.115]){
+ const x=Math.cos(a)*wallR,z=Math.sin(a)*wallR;
+ const p=new THREE.Mesh(new THREE.CylinderGeometry(.2,.23,5.9,10),woodLight);
+ p.position.set(x,3.2,z);p.castShadow=true;arena.add(p);
+}
+cylinderBetween(V(Math.cos(3*Math.PI/2-.115)*wallR,6.15,Math.sin(3*Math.PI/2-.115)*wallR),
+ V(Math.cos(3*Math.PI/2+.115)*wallR,6.15,Math.sin(3*Math.PI/2+.115)*wallR),.2,woodDark,10);
+
+/* A few upright supports and braces make the stands feel like a built wooden stadium. */
+for(let deg=200;deg<=340;deg+=20){
+ const a=rad(deg),r=14.45,x=Math.cos(a)*r,z=Math.sin(a)*r;
+ const post=new THREE.Mesh(new THREE.CylinderGeometry(.13,.16,4.7,8),woodDark);
+ post.position.set(x,2.55,z);post.castShadow=true;arena.add(post);
+ cylinderBetween(V(x,1.1,z),V(Math.cos(a)*10.2,3.0,Math.sin(a)*10.2),.075,woodLight,7);
+}
 /* ───────── Loading ───────── */
 const gltfLoader=new GLTFLoader(), fbxLoader=new FBXLoader(), statusEl=$('status');
 const loaded={};
@@ -205,14 +312,48 @@ const fighterOf=who=>who==='player'?player:enemy, otherOf=who=>who==='player'?'e
    Pose offsets are expressed in CHARACTER SPACE (X = left, Y = up, Z = forward at bind pose), independent of how
    each bone's own axes are oriented: local = P⁻¹ · r · P · L, with P the parent's bind rotation relative to the model. */
 const REQUIRED=['Hips','Spine','Spine1','Spine2','Neck','Head','LeftShoulder','LeftArm','LeftForeArm','LeftHand','RightShoulder','RightArm','RightForeArm','RightHand','LeftUpLeg','LeftLeg','LeftFoot','LeftToeBase','RightUpLeg','RightLeg','RightFoot','RightToeBase'];
-const coreName=n=>String(n).replace(/^mixamorig\d*:?/i,'').replace(/[^a-zA-Z0-9_]/g,'');
+const coreName=n=>String(n).split('|').pop().replace(/^mixamorig\d*:??/i,'').replace(/^mixamorig\d*/i,'').replace(/[^a-zA-Z0-9]/g,'').toLowerCase();
+function canonicalBoneName(raw){
+ const n=coreName(raw);
+ const side=n.endsWith('left')||n.endsWith('l')?'Left':n.endsWith('right')||n.endsWith('r')?'Right':'';
+ const aliases={
+  hips:['hips','hip','pelvis','root','bip001pelvis'],
+  spine:['spine','spine01','spine0','abdomen'],
+  spine1:['spine1','spine02','spine001','chest'],
+  spine2:['spine2','spine03','upperchest'],
+  neck:['neck','neck01'],head:['head','headend'],
+  shoulder:['shoulder','clavicle','collar'],
+  arm:['arm','upperarm','uparm'],
+  forearm:['forearm','lowerarm','loarm'],
+  hand:['hand','wrist'],
+  upleg:['upleg','thigh','upperleg'],
+  leg:['leg','calf','lowerleg','shin'],
+  foot:['foot','ankle'],toebase:['toebase','toe','ball']
+ };
+ if(['hips','hip','pelvis','root','bip001pelvis'].includes(n))return 'Hips';
+ for(const [part,names] of Object.entries(aliases)){
+  if(part==='hips')continue;
+  for(const a of names){
+   if(n===a || (side && (n===a+side.toLowerCase()[0]) ) || (side && n.endsWith(a+side.toLowerCase()[0]))){
+    if(part==='spine'||part==='spine1'||part==='spine2'||part==='neck'||part==='head')return part[0].toUpperCase()+part.slice(1);
+    if(!side)return null;
+    return side+part[0].toUpperCase()+part.slice(1);
+   }
+  }
+ }
+ // Mixamo and common Blender naming forms after punctuation removal.
+ const m=n.match(/(left|right|l|r)(shoulder|clavicle|arm|upperarm|forearm|lowerarm|hand|upleg|thigh|leg|calf|foot|toebase|toe)$/);
+ if(m){const sd=(m[1]==='left'||m[1]==='l')?'Left':'Right';const pt=m[2];const map={shoulder:'Shoulder',clavicle:'Shoulder',arm:'Arm',upperarm:'Arm',forearm:'ForeArm',lowerarm:'ForeArm',hand:'Hand',upleg:'UpLeg',thigh:'UpLeg',leg:'Leg',calf:'Leg',foot:'Foot',toebase:'ToeBase',toe:'ToeBase'};return sd+map[pt];}
+ return null;
+}
 function buildRig(model,root){
  const set=new Set();
  model.traverse(o=>{if(o.isSkinnedMesh&&o.skeleton)o.skeleton.bones.forEach(b=>set.add(b));});
  if(!set.size)model.traverse(o=>{if(o.isBone)set.add(o);});
  const bones=new Map(),base=new Map(),dupes=[];
  for(const b of set){
-  const k=coreName(b.name);
+  const k=canonicalBoneName(b.name);
+  if(!k)continue;
   if(bones.has(k)){dupes.push(k);continue;}
   bones.set(k,b); base.set(b,{q:b.quaternion.clone(),p:b.position.clone()});
  }
@@ -245,17 +386,23 @@ function resolveKey(k){
 }
 function valueFor(k,e){const [name,side]=resolveKey(k);return [name,side?mir(side,e):[e[0],e[1]*twist(),e[2]]];}
 const STANCE_DEF={
- Hips:[0,-34,0],Spine:[10,9,0],Spine1:[6,8,0],Spine2:[6,7,0],Neck:[-8,5,0],Head:[-4,9,0],   // low, hunched, side-on
- 'lead:UpLeg':[-22,0,6],'lead:Leg':[35,0,0],'lead:Foot':[-13,0,0],
- 'rear:UpLeg':[4,0,10],'rear:Leg':[28,0,0],'rear:Foot':[-22,0,0],
- 'guard:Arm':[-90,10,-80],'guard:ForeArm':[0,-50,0],        // bare lead "shield" hand reaching out
- 'strong:Arm':[-110,-20,-100],'strong:ForeArm':[0,-150,0]   // wrapped strong fist cocked by the head
+ // Traditional Dambe: deep, wide, side-on base; lead hand probes open while wrapped fist stays loaded.
+ Hips:[2,-42,0],Spine:[8,11,0],Spine1:[4,8,0],Spine2:[3,7,0],Neck:[-7,5,0],Head:[-3,8,0],
+ 'lead:UpLeg':[-30,0,10],'lead:Leg':[48,0,0],'lead:Foot':[-16,0,0],
+ 'rear:UpLeg':[10,0,14],'rear:Leg':[34,0,0],'rear:Foot':[-24,0,0],
+ 'guard:Arm':[-78,12,-68],'guard:ForeArm':[0,-34,0],
+ 'strong:Arm':[-118,-24,-92],'strong:ForeArm':[0,-142,0]
 };
 const FIST=[-65,-80,-55];
 function buildStance(){
  const m=new Map();
  for(const k in STANCE_DEF){const [n,v]=valueFor(k,STANCE_DEF[k]);m.set(n,v);}
  for(const f of ['Index','Middle','Ring','Pinky'])FIST.forEach((c,i)=>{const [n,v]=valueFor(`strong:Hand${f}${i+1}`,[0,0,c]);m.set(n,v);});
+ // Lead hand is an open Dambe range-finding / parrying hand; fingers remain slightly curved.
+ for(const f of ['Index','Middle','Ring','Pinky'])for(let i=1;i<=3;i++){
+  const [n,v]=valueFor(`guard:Hand${f}${i}`,[0,0,f==='Thumb'?-8:-10]);
+  m.set(n,v);
+ }
  return m;
 }
 let STANCE=buildStance(),DEFAULT=buildStance();
@@ -263,32 +410,49 @@ const isFist=n=>n.startsWith(ST.strongHand+'Hand')&&/(Index|Middle|Ring|Pinky)\d
 
 /* ───────── Actions: absolute poses at key times; the first and last key are empty = the stance ─────────
    Bones not listed in a key stay at the stance value. All of these are first-pass values to be tuned. */
-const WIND={Hips:[0,-52,0],Spine:[6,12,0],Spine1:[4,10,0],Spine2:[4,9,0],Head:[-4,16,0],'strong:Arm':[-120,-10,0],'strong:ForeArm':[0,-130,0],'rear:UpLeg':[8,0,10],'rear:Leg':[40,0,0],'lead:UpLeg':[-14,0,6]};
-const STRIKE={Hips:[0,-8,0],Head:[-4,-3,0],'strong:Arm':[-90,-80,-70],'strong:ForeArm':[0,-5,0],'lead:UpLeg':[-28,0,6],'lead:Leg':[42,0,0],'rear:Leg':[22,0,0],'guard:Arm':[-60,30,-70],'guard:ForeArm':[0,-80,0]};
-const FOLLOW={...STRIKE,Hips:[0,2,0],Spine:[14,9,0],'strong:Arm':[-85,-72,-75]};
-const HWIND={...WIND,Hips:[0,-62,0],Spine:[6,16,0],Spine1:[4,14,0],Spine2:[4,12,0],Head:[-4,18,0],'rear:UpLeg':[12,0,10],'rear:Leg':[44,0,0]};
-const HSTRIKE={Hips:[0,14,0],Head:[-4,-16,0],'strong:Arm':[-110,-10,-60],'strong:ForeArm':[0,-5,0],'lead:UpLeg':[-32,0,6],'lead:Leg':[44,0,0],'rear:Leg':[16,0,0],'guard:Arm':[-60,30,-70],'guard:ForeArm':[0,-80,0]};
-const HFOLLOW={...HSTRIKE,Hips:[0,22,0],Spine:[16,9,0]};
+const WIND={Hips:[-5,-62,4],Spine:[5,15,2],Spine1:[3,12,1],Spine2:[2,8,0],Head:[-5,18,0],
+ 'strong:Arm':[-132,-8,-10],'strong:ForeArm':[0,-138,0],
+ 'guard:Arm':[-72,16,-70],'guard:ForeArm':[0,-28,0],
+ 'rear:UpLeg':[16,0,14],'rear:Leg':[42,0,0],'lead:UpLeg':[-22,0,10]};
+const STRIKE={Hips:[-2,24,-4],Spine:[14,18,-3],Spine1:[8,12,-2],Spine2:[5,8,0],Head:[-8,-12,0],
+ 'strong:Arm':[-88,-12,-78],'strong:ForeArm':[0,-8,0],
+ 'lead:UpLeg':[-38,0,10],'lead:Leg':[52,0,0],'rear:UpLeg':[22,0,12],'rear:Leg':[24,0,0],
+ 'guard:Arm':[-92,24,-72],'guard:ForeArm':[0,-48,0]};
+const FOLLOW={...STRIKE,Hips:[-1,16,-2],Spine:[18,12,-2],Spine1:[10,8,0],
+ 'strong:Arm':[-92,-22,-72]};
+const HWIND={...WIND,Hips:[-8,-72,6],Spine:[7,18,3],Spine1:[4,14,1],Spine2:[3,10,0],
+ Head:[-6,20,0],'rear:UpLeg':[20,0,16],'rear:Leg':[46,0,0]};
+const HSTRIKE={Hips:[-3,34,-5],Spine:[18,22,-4],Spine1:[10,15,-2],Spine2:[6,8,0],Head:[-10,-18,0],
+ 'strong:Arm':[-82,-18,-74],'strong:ForeArm':[0,-4,0],
+ 'lead:UpLeg':[-42,0,12],'lead:Leg':[58,0,0],'rear:UpLeg':[26,0,14],'rear:Leg':[28,0,0],
+ 'guard:Arm':[-96,26,-74],'guard:ForeArm':[0,-52,0]};
+const HFOLLOW={...HSTRIKE,Hips:[-2,24,-3],Spine:[20,14,-2],Spine1:[12,9,0]};
 const GUARD_UP={'guard:Arm':[-110,0,-80],'guard:ForeArm':[0,-90,0],'strong:Arm':[-120,-40,-100],'strong:ForeArm':[0,-140,0]};   // lead hand shields the face, fist stays cocked
 const BLOCK_POSE={Hips:[0,-34,0],Spine:[16,9,0],Spine1:[8,8,0],Spine2:[6,7,0],Neck:[-8,5,0],Head:[6,9,0],'lead:UpLeg':[-26,0,6],'lead:Leg':[40,0,0],...GUARD_UP};
 const SLIP={Spine:[-8,9,0],Spine1:[-10,8,0],Spine2:[-8,7,0],Neck:[-12,5,0],Head:[-6,9,0],'rear:UpLeg':[-20,0,10],'rear:Leg':[40,0,0],'lead:Leg':[22,0,0],...GUARD_UP};
 const KO_POSE={Spine:[-14,9,0],Spine1:[-8,8,0],Neck:[-20,5,0],Head:[-20,9,0],'guard:Arm':[10,-10,-35],'strong:Arm':[10,-10,-35],'guard:ForeArm':[0,-15,0],'strong:ForeArm':[0,-15,0],'lead:Leg':[50,0,0],'rear:Leg':[50,0,0]};
 const ACT={
- Punch:{dur:.62,hit:[.17,.27],keys:[[0,{}],[.11,WIND],[.18,STRIKE,'out'],[.30,FOLLOW],[.62,{}]]},
- Heavy:{dur:1.0,hit:[.46,.58],keys:[[0,{}],[.36,HWIND],[.47,HSTRIKE,'out'],[.62,HFOLLOW],[1.0,{}]]},
+ Punch:{dur:.72,hit:[.22,.32],keys:[[0,{}],[.16,WIND],[.25,STRIKE,'out'],[.38,FOLLOW],[.72,{}]]},
+ Heavy:{dur:1.12,hit:[.48,.62],keys:[[0,{}],[.34,HWIND],[.49,HSTRIKE,'out'],[.66,HFOLLOW],[1.12,{}]]},
  Dodge:{dur:.42,keys:[[0,{}],[.12,SLIP],[.26,SLIP],[.42,{}]]},
+ Kick:{dur:.96,hit:[.40,.50],keys:[[0,{}],[.12,{Hips:[-10,-12,0],Spine:[-7,8,0],Spine1:[-4,4,0],'rear:UpLeg':[-30,0,8],'rear:Leg':[72,0,0],'lead:Leg':[12,0,0],'guard:Arm':[-45,0,-72],'strong:Arm':[-105,-15,-90]}],[.28,{Hips:[-12,-18,0],Spine:[-10,10,0],Spine1:[-5,5,0],'rear:UpLeg':[-52,0,8],'rear:Leg':[104,0,0],'lead:Leg':[18,0,0],'guard:Arm':[-58,8,-78],'strong:Arm':[-112,-20,-95]}],[.44,{Hips:[7,22,0],Spine:[12,12,0],Spine1:[8,8,0],'rear:UpLeg':[-76,0,5],'rear:Leg':[16,0,0],'lead:Leg':[8,0,0],'guard:Arm':[-72,12,-82],'strong:Arm':[-95,-28,-78]}],[.58,{Hips:[-4,8,0],Spine:[-4,3,0],'rear:UpLeg':[-38,0,8],'rear:Leg':[76,0,0],'lead:Leg':[5,0,0]}],[.74,{Hips:[0,0,0],'rear:UpLeg':[-12,0,5],'rear:Leg':[28,0,0]}],[.96,{}]]},
+ KickHead:{dur:.96,keys:[[0,{}],[.12,{Hips:[-13,-15,0],Spine:[-12,10,0],Spine1:[-7,5,0],'rear:UpLeg':[-38,0,12],'rear:Leg':[78,0,0],'lead:Leg':[15,0,0],'guard:Arm':[-48,0,-76],'strong:Arm':[-108,-18,-94]}],[.28,{Hips:[-18,-22,0],Spine:[-18,12,0],Spine1:[-8,7,0],'rear:UpLeg':[-67,0,10],'rear:Leg':[112,0,0],'lead:Leg':[22,0,0],'guard:Arm':[-62,8,-82],'strong:Arm':[-116,-22,-98]}],[.44,{Hips:[12,26,0],Spine:[20,14,0],Spine1:[12,9,0],'rear:UpLeg':[-100,0,8],'rear:Leg':[8,0,0],'lead:Leg':[10,0,0],'guard:Arm':[-76,14,-86],'strong:Arm':[-98,-30,-82]}],[.58,{Hips:[-7,10,0],Spine:[-8,4,0],'rear:UpLeg':[-48,0,10],'rear:Leg':[70,0,0],'lead:Leg':[6,0,0]}],[.74,{Hips:[0,0,0],'rear:UpLeg':[-14,0,6],'rear:Leg':[30,0,0]}],[.96,{}]]},
+ KickBody:{dur:.96,keys:[[0,{}],[.12,{Hips:[-10,-12,0],Spine:[-7,8,0],Spine1:[-4,4,0],'rear:UpLeg':[-30,0,8],'rear:Leg':[72,0,0],'lead:Leg':[12,0,0],'guard:Arm':[-45,0,-72],'strong:Arm':[-105,-15,-90]}],[.28,{Hips:[-12,-18,0],Spine:[-10,10,0],Spine1:[-5,5,0],'rear:UpLeg':[-52,0,8],'rear:Leg':[104,0,0],'lead:Leg':[18,0,0],'guard:Arm':[-58,8,-78],'strong:Arm':[-112,-20,-95]}],[.44,{Hips:[7,22,0],Spine:[12,12,0],Spine1:[8,8,0],'rear:UpLeg':[-76,0,5],'rear:Leg':[16,0,0],'lead:Leg':[8,0,0],'guard:Arm':[-72,12,-82],'strong:Arm':[-95,-28,-78]}],[.58,{Hips:[-4,8,0],Spine:[-4,3,0],'rear:UpLeg':[-38,0,8],'rear:Leg':[76,0,0],'lead:Leg':[5,0,0]}],[.74,{Hips:[0,0,0],'rear:UpLeg':[-12,0,5],'rear:Leg':[28,0,0]}],[.96,{}]]},
+ Jump:{dur:.98,hit:[.40,.50],keys:[[0,{}],[.12,{Hips:[24,0,0],Spine:[-14,0,0],Spine1:[-7,0,0],'lead:UpLeg':[34,0,0],'lead:Leg':[82,0,0],'rear:UpLeg':[38,0,0],'rear:Leg':[88,0,0],'guard:Arm':[24,0,-68],'strong:Arm':[18,-12,-82],'strong:ForeArm':[0,-115,0]}],[.27,{Hips:[-12,0,0],Spine:[10,0,0],Spine1:[6,0,0],'lead:UpLeg':[-30,0,0],'lead:Leg':[18,0,0],'rear:UpLeg':[34,0,0],'rear:Leg':[68,0,0],'guard:Arm':[-28,0,-70],'guard:ForeArm':[0,-82,0],'strong:Arm':[-92,-18,-72],'strong:ForeArm':[0,-8,0]}],[.43,{Hips:[-8,0,0],Spine:[8,0,0],Spine1:[4,0,0],'lead:UpLeg':[-38,0,0],'lead:Leg':[10,0,0],'rear:UpLeg':[46,0,0],'rear:Leg':[78,0,0],'guard:Arm':[-34,0,-72],'guard:ForeArm':[0,-88,0],'strong:Arm':[-105,-24,-78],'strong:ForeArm':[0,-4,0]}],[.58,{Hips:[-4,0,0],Spine:[5,0,0],'lead:UpLeg':[-26,0,0],'lead:Leg':[22,0,0],'rear:UpLeg':[30,0,0],'rear:Leg':[62,0,0],'guard:Arm':[-22,0,-62],'strong:Arm':[-78,-18,-72]}],[.76,{Hips:[18,0,0],Spine:[-8,0,0],'lead:UpLeg':[18,0,0],'lead:Leg':[54,0,0],'rear:UpLeg':[-20,0,0],'rear:Leg':[42,0,0],'guard:Arm':[12,0,-60],'strong:Arm':[8,-8,-70]}],[.98,{}]]},
  Hit:{dur:.32,keys:[[0,{}],[.07,{Spine:[-12,9,0],Spine1:[-10,8,0],Spine2:[-6,7,0],Neck:[-18,5,0],Head:[-14,28,0],'guard:Arm':[-30,0,-72],'strong:Arm':[-35,-20,-75],'lead:Leg':[40,0,0],'rear:Leg':[36,0,0]}],[.32,{}]]},
+ HitHead:{dur:.32,keys:[[0,{}],[.07,{Spine:[-8,9,0],Spine1:[-6,8,0],Spine2:[-4,7,0],Neck:[-34,5,0],Head:[-38,32,0],'guard:Arm':[-42,0,-76],'strong:Arm':[-48,-20,-80],'lead:Leg':[34,0,0],'rear:Leg':[32,0,0]}],[.32,{}]]},
  Knockout:{dur:1.1,hold:true,keys:[[0,{}],[.55,KO_POSE],[1.1,KO_POSE]]}
 };
 const keyCache=new Map();
 function convert(obj){const m=new Map();for(const k in obj){const [n,v]=valueFor(k,obj[k]);m.set(n,v);}return m;}
-function keysOf(name){
- const sig=name+ST.leadFoot+ST.strongHand; let c=keyCache.get(sig);
- if(!c){c=name==='Block'?convert(BLOCK_POSE):ACT[name].keys.map(([t,p,c])=>({t,m:convert(p),c}));keyCache.set(sig,c);}
+function keysOf(name,target){
+ const actionKeys=name==='Kick'?ACT[target==='head'?'KickHead':'KickBody'].keys:(name==='Hit'&&target==='head'?ACT.HitHead.keys:null);
+ const sig=name+((name==='Kick'||name==='Hit')?(target||'body'):'')+ST.leadFoot+ST.strongHand; let c=keyCache.get(sig);
+ if(!c){c=name==='Block'?convert(BLOCK_POSE):(actionKeys||ACT[name].keys).map(([t,p,c])=>({t,m:convert(p),c}));keyCache.set(sig,c);}
  return c;
 }
 function evalAction(a){
- const keysArr=keysOf(a.name),t=Math.min(a.t,ACT[a.name].dur);
+ const keysArr=keysOf(a.name,a.target),t=Math.min(a.t,ACT[a.name].dur);
  let i=0;while(i<keysArr.length-2&&t>keysArr[i+1].t)i++;
  const k0=keysArr[i],k1=keysArr[i+1],x=k1.t>k0.t?clamp((t-k0.t)/(k1.t-k0.t),0,1):1,e=k1.c==='out'?1-Math.pow(1-x,3):ease(x),out=new Map();
  for(const n of new Set([...k0.m.keys(),...k1.m.keys()])){
@@ -302,7 +466,7 @@ function evalAction(a){
 function idleFor(t,ph,k){
  const br=Math.sin(t*1.75+ph),w=Math.sin(t*1.2+ph*1.3),sw=Math.sin(t*1.9+ph*.7),bob=Math.sin(t*8.4+ph),
   pulse=Math.pow(Math.max(0,Math.sin(t*2.6+ph*2.1)),10),guard=other(ST.strongHand),gs=guard==='Left'?1:-1;
- const o={Hips:[0,0,w*1.8*k],Spine1:[br*1.2*k,0,-w*.8*k],Spine2:[br*1.6*k,0,0],Neck:[-br*.6*k,0,0],LeftShoulder:[0,0,br*.8*k],RightShoulder:[0,0,-br*.8*k]};
+ const o={Hips:[w*1.1*k,0,w*2.2*k],Spine:[br*.8*k,0,-w*.7*k],Spine1:[br*1.4*k,0,-w*.9*k],Spine2:[br*1.8*k,0,0],Neck:[-br*.8*k,0,0],Head:[-br*1.2*k,0,0],LeftShoulder:[0,0,br*.8*k],RightShoulder:[0,0,-br*.8*k]};
  o[ST.leadFoot+'Leg']=[bob*2.2*k,0,0];o[other(ST.leadFoot)+'Leg']=[-bob*2.2*k,0,0];
  o[guard+'Arm']=[Math.sin(t*3.1+ph)*4*k,0,0];
  o[guard+'ForeArm']=[0,(sw*4+pulse*28)*k*gs,0];
@@ -356,9 +520,9 @@ function applyPose(f,t,dt){
  const hb=R.bones.get('Hips');
  if(hb){
   let up=id.hy-ST.hipExtraCm/100;
-  const ko=u.anim&&u.anim.name==='Knockout';
+  const groundedOverride=u.anim&&(u.anim.name==='Knockout'||u.anim.name==='Jump');
   hb.position.copy(R.base.get(hb).p);
-  if(ST.autoGround&&!ko){
+  if(ST.autoGround&&!groundedOverride){
    tmpV.set(0,up,0).applyQuaternion(R.pq.get(hb)?.Pi||tmpQ.identity()).divideScalar(R.hs);
    hb.position.add(tmpV);
    u.root.updateMatrixWorld(true);
@@ -373,9 +537,37 @@ function applyPose(f,t,dt){
  }
 }
 
-/* ───────── Fighters ───────── */
+/* ───────── Fighters ─────────
+   Normalize FBX/GLB up-axis per model before sizing. Different downloads often use Y-up, Z-up or X-up. */
+function normalizeCharacterUp(model){
+ const candidates=[
+  [0,0,0],[0,0,Math.PI/2],[0,0,-Math.PI/2],
+  [Math.PI/2,0,0],[-Math.PI/2,0,0]
+ ];
+ const all=[];model.traverse(o=>{if(o.isBone)all.push(o);});
+ let best=null,bestScore=-Infinity;
+ for(const rot of candidates){
+  model.rotation.set(rot[0],rot[1],rot[2]);model.updateMatrixWorld(true);
+  const box=new THREE.Box3().setFromObject(model),dim=box.getSize(new THREE.Vector3());
+  let hips=[],feet=[];
+  for(const bone of all){
+   const k=canonicalBoneName(bone.name),y=bone.getWorldPosition(new THREE.Vector3()).y;
+   if(k==='Hips')hips.push(y);
+   if(k==='LeftFoot'||k==='RightFoot'||k==='LeftToeBase'||k==='RightToeBase')feet.push(y);
+  }
+  const hy=hips.length?hips.reduce((a,b)=>a+b,0)/hips.length:box.max.y;
+  const fy=feet.length?feet.reduce((a,b)=>a+b,0)/feet.length:box.min.y;
+  const upright=fy<hy?1:0;
+  // Prefer the orientation with the largest vertical extent; use skeleton landmarks to avoid upside-down results.
+  const score=dim.y + (upright?dim.y*.35:0) - Math.max(dim.x,dim.z)*.015;
+  if(score>bestScore){bestScore=score;best=rot.slice();}
+ }
+ model.rotation.set(best[0],best[1],best[2]);
+ model.updateMatrixWorld(true);
+}
 function makeFighter(gltf,isPlayer){
  const root=new THREE.Group(),model=gltf.scene;
+ normalizeCharacterUp(model);
  model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;if(o.material)o.material=Array.isArray(o.material)?o.material.map(m=>m.clone()):o.material.clone();}});
  const size=new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
  model.scale.setScalar(HEIGHT/Math.max(size.y,.01));
@@ -385,10 +577,13 @@ function makeFighter(gltf,isPlayer){
  root.rotation.y=isPlayer?Math.PI/2:-Math.PI/2;
  scene.add(root);
  const clips=Array.isArray(gltf.animations)?gltf.animations:[],rig=buildRig(model,root),tag=isPlayer?'Player':'Challenger';
- console.info(tag,'rig:',rig.count,'skeleton bones, missing:',rig.missing.length?rig.missing:'none','duplicate names:',rig.dupes.length||'none','hips units/metre:',rig.hs.toFixed(2));
+ console.info(tag,'rig:',rig.count,'skeleton bones, mapped:',rig.bones.size,'missing:',rig.missing.length?rig.missing:'none','duplicate names:',rig.dupes.length||'none','hips units/metre:',rig.hs.toFixed(2),'normalized dimensions:',size.toArray().map(v=>v.toFixed(2)));
  console.info(tag,'embedded clips:',clips.map(c=>`${c.name} (${c.duration.toFixed(2)}s, ${c.tracks.length} tracks)`));
+ const modelBasePosition=model.position.clone();
+ const scaledDepth=size.z*(HEIGHT/Math.max(size.y,.01));
  root.userData={model,root,mixer:new THREE.AnimationMixer(model),clips,rig,phase:isPlayer?0:2.1,isPlayer,who:isPlayer?'player':'enemy',
-  anim:null,buffer:null,bw:0,locoW:0,stride:0,prev:root.position.clone(),vel:new THREE.Vector3(),slide:null};
+  anim:null,buffer:null,bw:0,locoW:0,stride:0,prev:root.position.clone(),vel:new THREE.Vector3(),slide:null,
+  baseRootY:root.position.y,modelBasePosition,fallPivotY:HEIGHT*.52,fallHalfDepth:Math.max(.12,scaledDepth*.42),groundY:.245*S};
  return root;
 }
 async function loadFighters(){
@@ -411,11 +606,11 @@ loadFighters();
 /* ───────── Combat state machine ─────────
    Actions: Punch, Heavy, Dodge, Hit, Knockout (timed) plus Block (held) over Stance/Move.
    Priority: Knockout > Hit > Dodge > Punch/Heavy > Block > Move > Stance. Every action ends back in the stance. */
-function startAction(who,name){
+function startAction(who,name,meta={}){
  const f=fighterOf(who),u=f.userData,s=state[who];
  if(u.anim&&u.anim.name==='Knockout')return false;
- u.anim={name,t:0,hitDone:false}; s.action=name; s.blocking=false;
- if(name==='Punch'||name==='Heavy')s.attackCd=ACT[name].dur+.05;
+ u.anim={name,t:0,hitDone:false,...meta}; s.action=name; s.blocking=false;
+ if(name==='Punch'||name==='Heavy'||name==='Kick')s.attackCd=ACT[name].dur+.08;
  if(name==='Hit')s.hurt=ACT.Hit.dur;
  if(name==='Punch'||name==='Heavy'){   // weight transfer: a short step into the strike
   const o=fighterOf(otherOf(who)),d=new THREE.Vector3().subVectors(o.position,f.position);d.y=0;const len=d.length(),step=name==='Heavy'?.22:.1;
@@ -423,12 +618,19 @@ function startAction(who,name){
  }
  return true;
 }
-function resolveHit(who,heavy){
+function resolveHit(who,heavy,kick=false){
  const f=fighterOf(who),tw=otherOf(who),target=fighterOf(tw),t=state[tw];
- if(f.position.distanceTo(target.position)>=CFG.range)return false;
+ const distance=f.position.distanceTo(target.position);
+ if(kick){
+  // A kick has a longer reach than a hand strike and must travel toward the opponent.
+  if(distance>3.55*S)return false;
+  const toward=new THREE.Vector3().subVectors(target.position,f.position);toward.y=0;toward.normalize();
+  const facing=new THREE.Vector3(Math.sin(f.rotation.y),0,Math.cos(f.rotation.y));
+  if(facing.dot(toward)<.12)return false;
+ }else if(distance>=CFG.range)return false;
  if(t.dodge>.12)return true;                       // evasive frames: the strike whiffs
- if(t.blocking){t.health-=heavy?5:2;}
- else{t.health-=heavy?17:11;startAction(tw,'Hit');}
+ if(t.blocking){t.health-=heavy?5:kick?4:2;}
+ else{const hitTarget=kick?(f.userData.anim?.target||'chest'):'body';t.health-=heavy?17:kick?(hitTarget==='head'?15:13):11;startAction(tw,'Hit',{target:hitTarget});t.hitTarget=hitTarget;}
  t.health=clamp(t.health,0,100);updateHud();
  if(t.health<=0)finish(who);
  return true;
@@ -439,6 +641,29 @@ function attack(who,heavy=false){
  const u=f.userData,s=state[who];
  if(u.anim||s.attackCd>0||s.blocking||s.dodge>0){if(who==='player')u.buffer={heavy,t:performance.now()};return;}
  startAction(who,heavy?'Heavy':'Punch');
+}
+function kick(){
+ if(!started||over||!player||!enemy)return;
+ const u=player.userData,s=state.player;
+ if(u.anim||s.attackCd>0||s.blocking||s.dodge>0)return;
+ const target=Math.random()<.5?'head':'chest'; // choose a fresh target for every kick
+ if(!startAction('player','Kick',{target}))return;
+ // Commit toward the opponent; the selected target changes the actual kick height and pose.
+ const dir=new THREE.Vector3().subVectors(enemy.position,player.position);dir.y=0;
+ if(dir.lengthSq()>1e-8){dir.normalize().multiplyScalar(.72*S);u.slide={x:dir.x,z:dir.z,t:0,dur:.34};}
+}
+function jump(){
+ if(!started||over||!player)return;
+ const u=player.userData,s=state.player;
+ if(u.anim||s.blocking||s.dodge>0||u.jumpCooldown>0)return;
+ if(!startAction('player','Jump'))return;
+ // Ballistic take-off: crouch, push off, float briefly, then absorb the landing.
+ u.jumpVelocity=3.55;u.jumpGravity=9.4;u.jumpStartY=u.baseRootY;u.jumpFlight=2*u.jumpVelocity/u.jumpGravity;
+ const dir=new THREE.Vector3().subVectors(enemy.position,player.position);dir.y=0;
+ const distance=dir.length();
+ if(distance>.01){dir.normalize().multiplyScalar(Math.min(.95*S,Math.max(0,distance-.95*S)));u.jumpTravel={x:dir.x,z:dir.z,t:0,dur:.72};}
+ else u.jumpTravel=null;
+ u.jumpCooldown=1.05;
 }
 function block(who,on){const s=state[who];if(!fighterOf(who)||over)return;s.wantBlock=on;}
 function dodge(){
@@ -470,13 +695,34 @@ function movePlayer(dt){
  if(!started||over||!player)return;
  const u=player.userData,a=u.anim&&u.anim.name;
  if(a==='Hit'||a==='Knockout')return;
+
+ // Keyboard movement keeps its existing world-axis behaviour.
  let x=0,z=0;
  if(keys.a||keys.arrowleft)x-=1;if(keys.d||keys.arrowright)x+=1;
  if(keys.w||keys.arrowup)z-=1;if(keys.s||keys.arrowdown)z+=1;
- x+=joy.x;z+=joy.y;
- if(Math.abs(x)+Math.abs(z)>.12&&!state.player.blocking&&!state.player.dodge){
+
+ // Touch joystick is camera-relative: up always means toward the current
+ // screen-top/view direction, even while the orbit camera rotates 360 degrees.
+ if(Math.abs(joy.x)+Math.abs(joy.y)>.001){
+  camera.getWorldDirection(tmpV);
+  tmpV.y=0;
+  if(tmpV.lengthSq()>1e-8){
+   tmpV.normalize();
+   const forwardX=tmpV.x,forwardZ=tmpV.z;
+   const rightX=-forwardZ,rightZ=forwardX;
+   // Pointer Y is positive downward, so negate it to move toward screen-top.
+   x+=rightX*joy.x-forwardX*joy.y;
+   z+=rightZ*joy.x-forwardZ*joy.y;
+  }
+ }
+
+ // Normalize combined input so diagonal movement is not faster.
+ const mag=Math.hypot(x,z);
+ if(mag>.12&&!state.player.blocking&&!state.player.dodge){
+  if(mag>1){x/=mag;z/=mag;}
   player.position.x=clamp(player.position.x+x*CFG.moveX*dt,-CFG.boundX,CFG.boundX);
   player.position.z=clamp(player.position.z+z*CFG.moveZ*dt,-CFG.boundZ,CFG.boundZ);
+  clampToArena(player.position);
  }
 }
 function enemyAI(dt){
@@ -487,7 +733,7 @@ function enemyAI(dt){
  const dist=enemy.position.distanceTo(player.position);
  if(dist>CFG.engage){
   const dir=new THREE.Vector3().subVectors(player.position,enemy.position).normalize();
-  enemy.position.addScaledVector(dir,CFG.aiSpeed*dt);return;
+  enemy.position.addScaledVector(dir,CFG.aiSpeed*dt);clampToArena(enemy.position);return;
  }
  s.think-=dt;if(s.think>0)return;                  // holds ground and watches between decisions
  s.think=.35+Math.random()*.6;
@@ -499,18 +745,35 @@ function advanceAnims(dt){
  for(const who of ['player','enemy']){
   const f=fighterOf(who);if(!f)continue;
   const u=f.userData,s=state[who],a=u.anim;
-  s.attackCd=Math.max(0,s.attackCd-dt);s.hurt=Math.max(0,s.hurt-dt);s.dodge=Math.max(0,s.dodge-dt);
+  s.attackCd=Math.max(0,s.attackCd-dt);s.hurt=Math.max(0,s.hurt-dt);s.dodge=Math.max(0,s.dodge-dt);u.jumpCooldown=Math.max(0,(u.jumpCooldown||0)-dt);
   if(a){
-   a.t+=dt;
+   a.prevT=a.t;a.t+=dt;
    const def=ACT[a.name];
-   if(started&&!over&&def.hit&&!a.hitDone&&a.t>=def.hit[0]&&a.t<=def.hit[1])a.hitDone=resolveHit(who,a.name==='Heavy');
-   if(a.name==='Knockout'){const p=clamp(a.t/.75,0,1);u.model.rotation.x=-(Math.PI/2)*p*p;}
-   else if(a.t>=def.dur){u.anim=null;s.action='Stance';}
+   if(started&&!over&&def.hit&&!a.hitDone&&a.prevT<=def.hit[1]&&a.t>=def.hit[0])a.hitDone=resolveHit(who,a.name==='Heavy',a.name==='Kick');
+   if(a.name==='Jump'){
+    const flight=Math.max(.1,u.jumpFlight||.74),jt=Math.min(a.t,flight);
+    f.position.y=u.jumpStartY+(u.jumpVelocity||3.55)*jt-.5*(u.jumpGravity||9.4)*jt*jt;
+    if(u.jumpTravel){const tr=u.jumpTravel,p0=ease(clamp(tr.t/tr.dur,0,1));tr.t=Math.min(tr.dur,tr.t+dt);const p1=ease(clamp(tr.t/tr.dur,0,1));f.position.x+=tr.x*(p1-p0);f.position.z+=tr.z*(p1-p0);clampToArena(f.position);if(tr.t>=tr.dur)u.jumpTravel=null;}
+    if(a.t>=flight)f.position.y=u.baseRootY;
+    if(a.t>=ACT.Jump.dur){f.position.y=u.baseRootY;u.anim=null;s.action='Stance';u.jumpVelocity=0;u.jumpTravel=null;}
+   }
+   else if(a.name==='Knockout'){
+    // Rotate around the pelvis, not the feet/root origin. Then lower the root so
+    // the horizontal body rests on the sand instead of passing through it.
+    const p=ease(clamp(a.t/.75,0,1));
+    const angle=-Math.PI/2*p, pivot=u.fallPivotY;
+    u.model.rotation.set(angle,0,0);
+    u.model.position.y=u.modelBasePosition.y+pivot*(1-Math.cos(angle));
+    u.model.position.z=u.modelBasePosition.z-pivot*Math.sin(angle);
+    const fallenRootY=u.groundY+u.fallHalfDepth-pivot;
+    f.position.y=lerp(u.baseRootY,fallenRootY,p);
+   }
+   else if(a.t>=def.dur){if(a.name==='Jump')f.position.y=u.baseRootY;u.anim=null;s.action='Stance';}
   }
   s.blocking=s.wantBlock&&!u.anim&&!over;
   if(u.slide){
    const sl=u.slide,k0=ease(clamp(sl.t/sl.dur,0,1));sl.t+=dt;const k1=ease(clamp(sl.t/sl.dur,0,1));
-   f.position.x=clamp(f.position.x+sl.x*(k1-k0),-CFG.boundX,CFG.boundX);f.position.z=clamp(f.position.z+sl.z*(k1-k0),-CFG.boundZ,CFG.boundZ);
+   f.position.x+=sl.x*(k1-k0);f.position.z+=sl.z*(k1-k0);clampToArena(f.position);
    if(sl.t>=sl.dur)u.slide=null;
   }
   if(u.buffer&&!u.anim&&s.attackCd<=0&&!s.blocking&&s.dodge<=0){const b=u.buffer;u.buffer=null;if(performance.now()-b.t<150)attack(who,b.heavy);}
@@ -526,16 +789,52 @@ function faceFighters(dt){
  }
 }
 let camAngle=0;
+let camPitch=0;
 let camScale=1;
-function setCamScale(){camScale=clamp(1.7/camera.aspect,.8,2);}   // pull back on narrow screens, move in on wide ones
+let cameraPointer=null,cameraLastX=0,cameraLastY=0;
+// Keep the original slow orbit as one option, then smoothly mix in alternate camera styles.
+// Every preset still completes a full 360-degree horizontal orbit around the fighters.
+const CAMERA_PRESETS=[
+ {name:'classic',radius:5.35,height:2.45,speed:.22,pitchWave:.10,roll:0,targetY:1.05,duration:14},
+ {name:'close cinematic',radius:4.65,height:2.15,speed:.30,pitchWave:.16,roll:.018,targetY:1.02,duration:11},
+ {name:'high sweep',radius:5.15,height:3.05,speed:.18,pitchWave:.22,roll:-.012,targetY:1.0,duration:13},
+ {name:'low action',radius:5.0,height:1.95,speed:.27,pitchWave:.08,roll:.012,targetY:.98,duration:10},
+ {name:'wide orbit',radius:6.0,height:2.65,speed:.15,pitchWave:.18,roll:0,targetY:1.08,duration:12}
+];
+let cameraPresetIndex=0,cameraPreset=CAMERA_PRESETS[0],cameraPresetTimer=0,cameraPresetNext=0;
+function chooseCameraPreset(){
+ let next=cameraPresetIndex;
+ while(CAMERA_PRESETS.length>1&&next===cameraPresetIndex)next=Math.floor(Math.random()*CAMERA_PRESETS.length);
+ cameraPresetIndex=next;cameraPreset=CAMERA_PRESETS[next];cameraPresetTimer=0;
+ cameraPresetNext=cameraPreset.duration*(.8+Math.random()*.5);
+}
+function setCamScale(){camScale=clamp(1.12/camera.aspect,.82,1.22);}
 setCamScale();
 function updateCamera(dt){
  if(!player||!enemy)return;
- const mid=(player.position.x+enemy.position.x)/2,k=Math.min(1,dt*2),d=CFG.camZ*camScale;
- camera.position.x+=(mid+Math.sin(camAngle)*d-camera.position.x)*k;
- camera.position.y+=(CFG.camY*camScale-camera.position.y)*k;
- camera.position.z+=(Math.cos(camAngle)*d-camera.position.z)*k;
- camera.lookAt(mid,CFG.lookY,0);
+ const mid=(player.position.x+enemy.position.x)/2;
+ const midZ=(player.position.z+enemy.position.z)/2;
+ const t=clock.elapsedTime;
+ if(started){
+  cameraPresetTimer+=dt;
+  if(cameraPresetTimer>=cameraPresetNext)chooseCameraPreset();
+ }
+ // The fight camera stays close and follows the midpoint between both fighters.
+ // Its orbit moves through X/Y/Z space: full 360-degree yaw, changing elevation,
+ // and a very small cinematic roll so the fighting view remains readable.
+ const preset=started?cameraPreset:CAMERA_PRESETS[0];
+ const yaw=camAngle;
+ const elevation=clamp(preset.height+camPitch+(started?Math.sin(t*.42)*preset.pitchWave*.18:0),1.45,4.1);
+ const radius=preset.radius*camScale;
+ const desiredX=mid+Math.sin(yaw)*radius;
+ const desiredY=preset.targetY+elevation-2.45;
+ const desiredZ=midZ+Math.cos(yaw)*radius;
+ const k=1-Math.exp(-4.2*dt);
+ camera.position.x+=(desiredX-camera.position.x)*k;
+ camera.position.y+=(desiredY-camera.position.y)*k;
+ camera.position.z+=(desiredZ-camera.position.z)*k;
+ camera.lookAt(mid,preset.targetY,midZ);
+ 
 }
 
 let mode='stance';
@@ -570,6 +869,8 @@ window.addEventListener('keydown',e=>{
   if(k==='j')attack('player',false);
   if(k==='u')attack('player',true);
   if(k==='l')dodge();
+  if(k==='i')kick();
+  if(k===' '){e.preventDefault();jump();}
  }
  keys[k]=true;
  if(k==='k')block('player',true);
@@ -579,6 +880,31 @@ window.addEventListener('keyup',e=>{
  const k=e.key.toLowerCase();keys[k]=false;
  if(k==='k')block('player',false);
 });
+const cameraTouchArea=$('cameraTouchArea');
+function cameraDragStart(e){
+ if(!started||over||inPanel(e))return;
+ cameraPointer=e.pointerId;cameraLastX=e.clientX;cameraLastY=e.clientY;
+ cameraTouchArea.setPointerCapture?.(e.pointerId);e.preventDefault();
+}
+function cameraDragMove(e){
+ if(e.pointerId!==cameraPointer)return;
+ const dx=e.clientX-cameraLastX,dy=e.clientY-cameraLastY;cameraLastX=e.clientX;cameraLastY=e.clientY;
+ camAngle-=dx*.008; // unbounded angle gives seamless 360-degree rotation
+ camPitch=clamp(camPitch-dy*.006,-.72,.72);e.preventDefault();
+}
+function cameraDragEnd(e){if(e.pointerId===cameraPointer)cameraPointer=null;}
+cameraTouchArea.addEventListener('pointerdown',cameraDragStart);
+cameraTouchArea.addEventListener('pointermove',cameraDragMove);
+cameraTouchArea.addEventListener('pointerup',cameraDragEnd);
+cameraTouchArea.addEventListener('pointercancel',cameraDragEnd);
+// Desktop: drag the right half of the canvas to look around as well.
+renderer.domElement.addEventListener('pointerdown',e=>{
+ if(matchMedia('(pointer:coarse)').matches||e.clientX<innerWidth*.48||e.clientY>innerHeight-190||!started||over)return;
+ cameraPointer=e.pointerId;cameraLastX=e.clientX;cameraLastY=e.clientY;renderer.domElement.setPointerCapture(e.pointerId);
+});
+renderer.domElement.addEventListener('pointermove',cameraDragMove);
+renderer.domElement.addEventListener('pointerup',cameraDragEnd);
+renderer.domElement.addEventListener('pointercancel',cameraDragEnd);
 const joy={x:0,y:0},base=$('stickBase'),knob=$('stick');
 let joyPointer=null;
 function joyMove(e){
@@ -593,7 +919,7 @@ function joyEnd(){joyPointer=null;joy.x=0;joy.y=0;knob.style.transform='translat
 base.addEventListener('pointerup',joyEnd);base.addEventListener('pointercancel',joyEnd);
 document.querySelectorAll('[data-action]').forEach(btn=>{
  const action=btn.dataset.action;
- btn.addEventListener('pointerdown',e=>{e.preventDefault();if(action==='punch')attack('player');if(action==='punch2')attack('player',true);if(action==='block')block('player',true);if(action==='dodge')dodge();});
+ btn.addEventListener('pointerdown',e=>{e.preventDefault();if(action==='punch')attack('player');if(action==='punch2')attack('player',true);if(action==='block')block('player',true);if(action==='dodge')dodge();if(action==='kick')kick();if(action==='jump')jump();});
  const release=()=>{if(action==='block')block('player',false);};
  btn.addEventListener('pointerup',release);btn.addEventListener('pointercancel',release);btn.addEventListener('pointerleave',release);
 });
@@ -649,7 +975,9 @@ document.querySelectorAll('#rigPanel [data-t]').forEach(b=>b.addEventListener('c
 }));
 $('rgBlockT').addEventListener('click',()=>{state.player.wantBlock=!state.player.wantBlock;});
 $('rgClear').addEventListener('click',()=>{
- for(const f of [player,enemy])if(f){f.userData.anim=null;f.userData.model.rotation.x=0;}
+ for(const f of [player,enemy])if(f){
+  const u=f.userData;u.anim=null;u.model.rotation.set(0,0,0);u.model.position.copy(u.modelBasePosition);f.position.y=u.baseRootY;u.jumpCooldown=0;
+ }
  for(const w of ['player','enemy']){state[w].wantBlock=false;state[w].blocking=false;state[w].action='Stance';}
 });
 $('rgReset').addEventListener('click',()=>{const n=$('rgBone').value;STANCE.set(n,(DEFAULT.get(n)||[0,0,0]).slice());loadSliders();});
